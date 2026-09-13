@@ -11,6 +11,9 @@ import {
   MagnifyingGlassIcon,
   UserPlusIcon,
   ChatsIcon,
+  BinocularsIcon,
+  HammerIcon,
+  AddressBookIcon,
 } from '@phosphor-icons/react';
 
 import { Callout } from '@/mastodon/components/callout/redesign';
@@ -154,6 +157,24 @@ const ExpandedNavigationPanel: React.FC<NavigationPanelProps> = ({
               <FormattedMessage
                 id='column.activity_log'
                 defaultMessage='Activity Log'
+              />
+            </NavigationLink>
+            <NavigationLink to='/activitypub_explorer' icon={BinocularsIcon}>
+              <FormattedMessage
+                id='column.activitypub_explorer'
+                defaultMessage='ActivityPub Explorer'
+              />
+            </NavigationLink>
+            <NavigationLink to='/activity_workshop' icon={HammerIcon}>
+              <FormattedMessage
+                id='column.activity_workshop'
+                defaultMessage='Activity Workshop'
+              />
+            </NavigationLink>
+            <NavigationLink to='/web_finger_forge' icon={AddressBookIcon}>
+              <FormattedMessage
+                id='column.web_finger_forge'
+                defaultMessage='WebFinger Forge'
               />
             </NavigationLink>
             <NavigationLink to='/bookmarks' icon={BookmarkSimpleIcon}>
