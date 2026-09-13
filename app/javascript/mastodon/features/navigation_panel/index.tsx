@@ -10,6 +10,7 @@ import {
   CompassIcon,
   MagnifyingGlassIcon,
   UserPlusIcon,
+  ChatsIcon,
 } from '@phosphor-icons/react';
 
 import { Callout } from '@/mastodon/components/callout/redesign';
@@ -149,6 +150,12 @@ const ExpandedNavigationPanel: React.FC<NavigationPanelProps> = ({
           <ul className={classes.list}>
             {explore}
             {publicFeeds}
+            <NavigationLink to='/activity_log' icon={ChatsIcon}>
+              <FormattedMessage
+                id='column.activity_log'
+                defaultMessage='Activity Log'
+              />
+            </NavigationLink>
             <NavigationLink to='/bookmarks' icon={BookmarkSimpleIcon}>
               <FormattedMessage
                 id='navigation_bar.saved_posts'
