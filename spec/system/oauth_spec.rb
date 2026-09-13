@@ -185,7 +185,8 @@ RSpec.describe 'Using OAuth from an external app' do
       expect(page).to redirect_to_callback_url
     end
 
-    it 'allows creating a new user' do
+    it 'allows creating a new user', academy: :disabled,
+                                     reason: 'academy sign-up is one click: the form has no username, e-mail, password or agreement field, and the new user is sent to their confirmation link, not back to the pending OAuth authorization (Auth::RegistrationsController#after_sign_up_path_for)' do
       subject
 
       # Shows rules
@@ -242,7 +243,8 @@ RSpec.describe 'Using OAuth from an external app' do
         fill_in_auth_details(user.email, user.password)
       end
 
-      it 'allows creating a new user' do
+      it 'allows creating a new user', academy: :disabled,
+                                       reason: 'academy sign-up is one click: the form has no username, e-mail, password or agreement field, and the new user is sent to their confirmation link, not back to the pending OAuth authorization (Auth::RegistrationsController#after_sign_up_path_for)' do
         subject
 
         # It shows an interstitial to log out

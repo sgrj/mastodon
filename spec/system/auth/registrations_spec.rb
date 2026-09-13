@@ -2,7 +2,8 @@
 
 require 'rails_helper'
 
-RSpec.describe 'Auth Registration' do
+RSpec.describe 'Auth Registration', academy: :disabled,
+                                    reason: 'academy sign-up is one click: new.html.haml has no username, e-mail, password, date-of-birth or invite-request field and no preamble or invited-by card. spec/requests/academy_signup_spec.rb covers the replacement flow' do
   context 'when signed in' do
     let(:current_password) { 'current password' }
     let(:user) { Fabricate(:user, password: current_password) }

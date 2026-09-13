@@ -152,7 +152,8 @@ RSpec.describe 'Auth Registrations' do
         Fabricate(:email_domain_block, allow_with_approval: true, domain: 'example.com')
       end
 
-      it 'creates unapproved user and redirects to setup' do
+      it 'creates unapproved user and redirects to setup', academy: :disabled,
+                                                           reason: 'the fork redirects straight at the confirmation link of the new user instead of auth_setup_path, so the instance needs no mail server, and build_resource discards the submitted e-mail (Auth::RegistrationsController)' do
         subject
         expect(response).to redirect_to auth_setup_path
 
@@ -177,7 +178,8 @@ RSpec.describe 'Auth Registrations' do
         configure_mx(domain: 'example.com', exchange: 'mail.example.com')
       end
 
-      it 'creates unapproved user and redirects to setup' do
+      it 'creates unapproved user and redirects to setup', academy: :disabled,
+                                                           reason: 'the fork redirects straight at the confirmation link of the new user instead of auth_setup_path, so the instance needs no mail server, and build_resource discards the submitted e-mail (Auth::RegistrationsController)' do
         subject
 
         expect(response).to redirect_to auth_setup_path
@@ -200,7 +202,8 @@ RSpec.describe 'Auth Registrations' do
         Setting.registrations_mode = 'open'
       end
 
-      it 'responds with an error message about the username' do
+      it 'responds with an error message about the username', academy: :disabled,
+                                                              reason: 'the fork generates the username in build_resource and discards the submitted one, so a username the client picked can never collide with an existing account (Auth::RegistrationsController#build_resource)' do
         subject
 
         expect(response).to have_http_status(422)
@@ -233,7 +236,8 @@ RSpec.describe 'Auth Registrations' do
         Setting.min_age = 16
       end
 
-      it 'responds with an error message about the date of birth' do
+      it 'responds with an error message about the date of birth', academy: :disabled,
+                                                                   reason: 'the academy sign-up form has no date-of-birth field to attach the error to, so the 422 page renders without one; the request itself still neither raises nor creates a user (app/views/auth/registrations/new.html.haml)' do
         expect { subject }.to_not raise_error
 
         expect(response).to have_http_status(422)

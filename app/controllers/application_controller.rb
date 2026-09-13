@@ -96,7 +96,9 @@ class ApplicationController < ActionController::Base
     elsif truthy_param?(:continue_to_stored_location)
       stored_location_for(:user) || new_user_session_path
     else
-      new_user_session_path
+      # There is no sign-in form worth showing: academy accounts are one-click and
+      # disposable, so signing out means starting a new one.
+      new_user_registration_path
     end
   end
 
