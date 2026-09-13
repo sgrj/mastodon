@@ -235,3 +235,6 @@ gem 'mail', '~> 2.8'
 gem 'base58', '~> 0.2.3'
 
 gem 'bloom_fit', '~> 1.2'
+
+# Generates the pronounceable pseudonyms the academy signup flow assigns to students
+gem 'random_name_generator'
