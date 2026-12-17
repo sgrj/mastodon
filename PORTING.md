@@ -13,7 +13,10 @@ below stays as the history of that port; where it says v4.7.1, read v5.0.2 for t
       **7994 examples, 0 failures, 2 pending** (v5.0.2 baseline 7987: the fork's new examples minus upstream
       examples tagged `academy: :disabled`). Full suite 3 min with 4 flatware workers. Six cherry-picks, one commit
       each. Newly tagged beyond the v4.7.1 set: one date-of-birth example and two OAuth sign-up walkthroughs (V10).
-- [ ] M2 — Clusters 5-9 (Activity Log, Workshop, Explorer, old-account cleanup, branding & OG)
+- [x] M2 — Clusters 5-9 (Activity Log, Workshop, Explorer, old-account cleanup, branding & OG):
+      **8105 examples, 0 failures, 2 pending** (M1 7994; +111 examples from the fork's new specs, no new
+      `academy: :disabled` tags). Full suite 3 min 39 s with 4 flatware workers. Seven cherry-picks, one commit
+      each (Clusters 5-9 plus the Explorer's 1 MB cap). Only Cluster 9 conflicted textually (V12).
 - [ ] M3 — Phase 2 frontend
 - [ ] M4 — full suite, docs
 
@@ -111,6 +114,70 @@ OAuth app by filling in username/e-mail/password and expect to land back on the 
 installed (`bundle install` fixes), `yarn` was missing (V2) and `public/packs` lacked the new
 `images/academy-mascot.webp` entry, so `yarn build:production` had to be rerun before Cluster 4's specs
 (Surprise 20's trap, again; see TESTING.md).
+
+**V12. Cluster 9 conflict: `README.md`.** The fork replaces the whole README with a five-line stub; upstream
+added a DPG badge and bumped the requirements list (Ruby 4.0, Redis 7.2+, Node 24+), all inside text the fork
+deletes. Took the fork's stub and changed "v4.7.1" to "v5.0.2". The layout drift (upstream moved
+`.logo-resources` out of `application.html.haml`) is outside the lines the fork adds; the identity tags still
+anchor on `mobile-web-app-capable`. `shared/_og.html.haml` and `InstancePresenter` had no upstream drift.
+
+**V13. Two new rubocop cops in v5.0.2 fired on Cluster 5's specs** (the commit applied cleanly, lint did not):
+`RSpecRails/FileFixture` (`activity_log_audience_helper_spec.rb` read `spec/fixtures/activity_log_events/` via
+`Rails.root.join`; now `file_fixture("../activity_log_events/#{name}")`, same files) and `Style/DirectiveScope`
+(`activity_log_pipeline_spec.rb` used a `rubocop:disable`/`enable` pair around one `describe`; now an inline
+disable on the `RSpec.describe` line). Spec content unchanged.
+
+**V14. Drift review of Clusters 5-8: nothing needed fixing.** Checked `git diff v4.7.1 v5.0.2` for every file
+touched and for the code hooked into. `ActivityPub::InboxesController` and `ActivityPub::DeliveryWorker`
+had no upstream change (`parsed_body`, `signed_request_actor`, the `perform(json, source_account_id,
+inbox_url, options)` signature all intact; `config/puma.rb` untouched). `ActivityPub::TagManager` only lost a
+redundant `require 'singleton'`. `Request` is unchanged. `Api::BaseController#require_user!` was
+restructured around `User#nonfunctional_reason` but keeps the same 422/403 answers and `update_user_sign_in`
+for functional users, so the Workshop's and Activity Log's `before_action :require_user!` behave as before.
+`config/sidekiq.yml` gained three upstream schedulers and dropped `repair_remote_collections_scheduler`
+(the fork's `old_account_cleanup_scheduler` sits cleanly next to `suspended_user_cleanup_scheduler`; the file
+still parses through ERB + YAML). `AccountDeletionWorker` and `Account#mark_deleted!` are unchanged;
+`Account.representative` now goes through `Account::INSTANCE_ACTOR_USERNAME`; `Account` gained
+`reach_filter` and `generated_annual_reports` associations that `DeleteAccountService` now cleans, and
+Cluster 8's spec still passes with real deletions.
+
+**V15. The `accounts.private_key` column is gone from the model (`ignored_columns`).** The Explorer signs
+through `Request#on_behalf_of(Account.representative)` -> `Account#keypair(type: :rsa)`, which reads the
+`keypairs` table and only falls back to `Keypair.from_legacy_account` (now with `private_key: nil`). The fork
+never touches `account.private_key` any more, so no change; but anyone
+reintroducing a direct read of that column would get an `ActiveModel::MissingAttributeError`.
+
+**V16. SSE and Explorer re-verified on Puma 8.1.4 / Rack 3.2.9 / Rails 8.1.4.1 (dev server, 2 workers,
+inside the container, stopped afterwards).** Throwaway dev DB, a user with `id_scheme: :username_ap_id`
+and an OAuth token, `bundle exec puma -C config/puma.rb`:
+
+- `GET /api/v1/activity_log` -> `200`, `content-type: text/event-stream`, connection stayed open for the whole
+  14 s probe (curl ended by its own timeout, exit 124), keep-alive event arrived after ~5 s, and an event
+  published through `ActivityLogPublisher` reached the stream within a second (`PUBSUB NUMSUB activity_log`
+  = 2, one per worker, so `before_worker_boot` still works).
+- `GET /api/v1/json_ld?url=` returned well-formed hand-written responses: instance actor `200
+application/activity+json`, a missing path `404` JSON, WebFinger `200 application/jrd+json`, missing `url`
+  and unauthenticated `422` before the hijack.
+- Gotcha for the probe, not the code: the audience regexes hard-code `https://`, so a dev server on
+  `http://localhost:3000` never matches a sender URI built by `TagManager`; publish the probe event with an
+  `https://` sender.
+- Gotcha, pre-existing and only on an empty database: the first Explorer request creates the instance actor
+  through `Account.representative` inside the detached thread, which has no Chewy strategy
+  (`Chewy::UndefinedUpdateStrategy`, answered by the hand-written 500). A real instance has the actor long
+  before the first student arrives; the academy's production DB does. Not changed.
+- Do not run `bin/rails db:drop` under `RAILS_ENV=development` to clean up: it also drops `mastodon_test`
+  (the next `db:test:prepare` recreates it).
+
+**V17. V7 consequence for the Explorer and the Workshop (not changed; product decision).** With authorized
+fetch at its v5.0.2 default (`actors`) the Explorer's signed fetch of a _local_ actor URL still fails:
+`GET /users/<name>` through the Explorer answers `401 Public key not found for key
+http://.../actor#rsa-...`, because `SignatureVerification#keypair_from_key_id` deliberately does not
+resolve key ids that point at the instance itself (unchanged upstream code, same in v4.7.1). The same fetch
+passes with `AUTHORIZED_FETCH=false` (verified: `200 application/activity+json`, 2927 bytes). The instance
+actor `/actor`, WebFinger and anything on a remote host are unaffected, and remote Mastodon servers fetching a
+student's actor sign their requests, so the Workshop's outbound deliveries are not affected either.
+Only unsigned clients (curl, other fediverse software that does not sign GETs, a student pasting a local
+actor URL into the Explorer) see 401. The instance's mode was left alone.
 
 Base: `v4.7.1`. This branch was cut from the tag, not from `activitypub-academy`.
 
