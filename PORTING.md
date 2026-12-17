@@ -1,4 +1,4 @@
-# Porting activitypub-academy onto v4.7.1
+# Porting activitypub-academy onto v4.7.1 and v5.0.2
 
 ## Rebase onto v5.0.2
 
