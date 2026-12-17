@@ -98,6 +98,9 @@ Deliberately not started. `:search` specs are excluded by default, along with `:
 **v5.0.2 unmodified (+ Phase 0 infra): 7987 examples, 0 failures, 2 pending.**
 (v4.7.1 was 7646 examples, 0 failures, 2 pending.) Same two pending: HEIC and AVIF static images.
 
+The "After cluster N" counts below are from the v4.7.1 port. On v5.0.2 the whole branch ends at
+**8111 examples, 0 failures, 2 pending** (PORTING.md, "Rebase onto v5.0.2", M4).
+
 After clusters 1–4: **7662 examples, 0 failures, 2 pending.** Cluster 4 adds 19 examples and
 excludes 29 upstream ones (7672 + 19 − 29), so the run total goes _down_. See Surprise 13 in
 `PORTING.md`: each new fabricator silently adds one example on top of the specs you write.
@@ -152,7 +155,7 @@ Note also that **`.jsx` files are not linted** — `eslint.config.mjs` has no `f
 matches them, so ESLint 9 flat config skips them with "File ignored because no matching
 configuration was supplied" (PORTING.md, Surprise 50). Prefer `.ts`/`.tsx` for new frontend code.
 
-**The formatter is `oxfmt`, not Prettier.** v4.7.1 has no `prettier` dependency at all; `npx`
+**The formatter is `oxfmt`, not Prettier.** v5.0.2 has no `prettier` dependency at all; `npx`
 will silently download one and reformat hundreds of lines of untouched upstream code
 (PORTING.md, Surprise 55). Format new frontend files with
 

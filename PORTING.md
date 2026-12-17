@@ -23,7 +23,12 @@ below stays as the history of that port; where it says v4.7.1, read v5.0.2 for t
       (`yarn test:js run`; no frontend test is new). `yarn typecheck`, eslint over `app/javascript`, stylelint over
       `app/javascript/styles`, `oxfmt --check` and `yarn i18n:extract` (no diff) clean; `yarn build:production`
       succeeds after every commit. Six cherry-picks, one commit each. Browser smoke test passed (V28-V30).
-- [ ] M4 — full suite, docs
+- [x] M4 — collapsed-panel entries, lint, full verification, docs: **8111 examples, 0 failures, 2 pending**
+      (unchanged from M3; full suite 3 min 23 s, 4 flatware workers). Vitest (`yarn test:js run`, the `legacy-tests`
+      project; the `storybook` project is browser-based and was not run): 29 files, 4149 tests, all passing.
+      `yarn lint:js` (whole repo, now clean: V31), `yarn lint:css`, `yarn typecheck`: all clean. Rubocop with
+      `--force-exclusion` over the 61 Ruby files changed since v5.0.2: 0 offenses (V33). Two code commits: the
+      collapsed navigation panel (V32) and the eslint glob fix (V31).
 
 Runtime versions v4.7.1 -> v5.0.2: Ruby 4.0.6 -> 4.0.10, Node 24.19 -> 26.13, Rails 8.1.3.1 -> 8.1.4.1,
 Rack 3.2.7 -> 3.2.9, Puma 8.0.2 -> 8.1.4. Rack-hijack SSE (Surprise 5) was verified on the older set;
@@ -317,9 +322,62 @@ rebase, but nobody had a console open in the v4.7.1 smoke test. Fixing it means 
 rebase. Also unfixed and cosmetic: the Activity Log's empty-state text is a flex item, so the trailing "blog." link
 wraps away from its sentence.
 
-**V31. Repo-wide `yarn lint:js` (no path) fails on `docker-compose.test.yml`** (`Parsing error: Invalid character`):
-eslint picks up the fork's Phase 0 compose override and cannot parse it (cause not investigated). It predates M3
-(the file arrived in M0 and nothing in M3 touches it); eslint over `app/javascript` and the rest of the tree is clean.
+**V31. Repo-wide `yarn lint:js` (no path) failed on `docker-compose.test.yml` (`Parsing error: Invalid character`). Fixed.**
+Cause: `eslint.config.mjs` has an override `files: ['**/*.test.*']` (for `no-global-assign` in test files), and
+`docker-compose.test.yml` matches it. That is the only YAML file matched by any config object, so eslint parsed it
+as JavaScript (line 1 is a `#` comment). Every other `.yml` is silently ignored ("File ignored because no matching
+configuration was supplied"), which is upstream's handling of YAML. Fix: restrict the glob to
+`'**/*.test.{js,jsx,ts,tsx}'`; every `*.test.*` file in the tree already has one of those extensions. Renaming the
+compose file would have touched `bin/rspec-local`, `lint-staged.config.js`, TESTING.md and every documented command.
+
+**V32. The collapsed navigation panel lives in `navigation_panel/collapsed.tsx`, not `index.tsx`,** and v5.0.2's
+collapsed, icon-only panel had none of the four academy links (they were only in `ExpandedNavigationPanel`), so a
+student with a collapsed panel could not reach the tools. Added four `<li><MiniNavigationLink ... tooltipPlacement>`
+items after the public-feeds entry, before Saved Posts, with the same icons and message ids as the expanded panel
+(the `MiniNavigationLink` renders the message as the tooltip and accessible name, as for upstream's items). Unlike the
+expanded panel they are not wrapped in a `signedIn` check, matching the rest of the collapsed list (Saved Posts etc.).
+Smoke-tested in Chromium: with the panel collapsed, each of the four icons navigates to its route; screenshot (hover
+tooltip on the Explorer icon) at `<scratchpad>/smoke/09-collapsed-nav.png`, 0 page errors. Dev-server notes beyond
+V28: start Puma/vite with `REDIS_HOST`/`REDIS_PORT` unset (the container's `redis` host does not resolve here; the
+test Redis answers on localhost), the vite command is `yarn dev` (there is no `bin/vite`), and Playwright from the
+host needs `NODE_PATH=/opt/node-tools/node_modules` here. The panel's collapse button is labelled "Minimize Menu".
+
+**V33. Rubocop over the changed Ruby files needs `--force-exclusion`.** Naming files on the command line overrides
+`AllCops/Exclude`, so `db/schema.rb` (changed since v5.0.2) yields about 2200 bogus offenses. With
+`--force-exclusion`: 61 files, 0 offenses.
+
+### Open decisions
+
+(a) **Authorized fetch.** v5.0.2 defaults to the `actors` mode, which breaks unsigned and Explorer fetches of local
+student actors (V7/V17). Options: set `AUTHORIZED_FETCH=false` in production, or change the default in code. Not
+changed on this branch.
+
+(b) **Inline-style CSP violations in the Workshop and the Forge** (V30): editor style attributes are dropped by the
+nonce policy. Needs CodeMirror's `EditorView.cspNonce` or a CSP change.
+
+(c) **The whole-describe `academy: :disabled` tag on `spec/system/auth/registrations_spec.rb`** also hides one example
+that passes (V9). Either split the describe or accept the lost coverage.
+
+(d) **OAuth return-after-signup is dropped** (V8): upstream's v5.0.2 `after_sign_up_path_for` and the fork's academy
+signup disagree, and the fork's behaviour wins.
+
+(e) **Phase 3 cutover is now 4.1 → 5.0.2.** `git diff --name-only v4.7.1 v5.0.2 -- db/migrate db/post_migrate` lists
+21 files (19 `db/migrate`, 2 `db/post_migrate`); none rewrites a large table. New in this range: new tables
+(`account_reach_filters`, `fasp_capabilities`, `moderation_subscriptions`, `..._advisories`, `moderation_suggestions`,
+`admin_server_checks`, `relay_preferences`), nullable columns or constant-default columns on small tables
+(`domain_blocks`/`domain_allows` with a concurrent index, `admin_action_logs`, `account_warning_presets`,
+`account_warnings`, `relays`), and a whitespace-only edit of `20160306172223_create_doorkeeper_tables.rb`. The only two
+that deserve attention in the rehearsal, both in `db/post_migrate`:
+`20261016161747_remove_private_key_from_accounts` (drops `accounts.private_key`; cheap, but **irreversible**, the keys
+now live in `keypairs`, so take a backup and run it only after `20260702144128_migrate_local_account_keypairs` has
+completed) and `20261123145826_backfill_relays_account_id` (row-by-row Ruby over `relays`, tiny table; takes a
+brief lock for `change_column_null`). The genuinely heavy ones are older, inside 4.1 → 4.7.1 and so already part
+of the Phase 3 plan: `20260702144128_migrate_local_account_keypairs` (batched read/upsert and `update_all` over every
+local account), `20260720104058_add_unique_index_on_accounts_uri` (unique index build on `accounts`, with a
+dedupe-and-reindex path if duplicate URIs exist), `20260728145507_backfill_account_requested_deletion_at` (one
+`UPDATE` over local suspended accounts) and `20260804081821_convert_materialized_views_to_tables` (replaces
+`account_summaries` and `global_follow_recommendations`, which are refilled afterwards). These were identified by
+reading the migration files; none was timed against production-sized data.
 
 Base: `v4.7.1`. This branch was cut from the tag, not from `activitypub-academy`.
 
