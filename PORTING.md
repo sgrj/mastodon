@@ -17,7 +17,12 @@ below stays as the history of that port; where it says v4.7.1, read v5.0.2 for t
       **8105 examples, 0 failures, 2 pending** (M1 7994; +111 examples from the fork's new specs, no new
       `academy: :disabled` tags). Full suite 3 min 39 s with 4 flatware workers. Seven cherry-picks, one commit
       each (Clusters 5-9 plus the Explorer's 1 MB cap). Only Cluster 9 conflicted textually (V12).
-- [ ] M3 — Phase 2 frontend
+- [x] M3 — Phase 2 frontend (stylesheets, Activity Log, Explorer, Workshop, WebFinger Forge, `actor_type` selector,
+      server-side SPA paths): **8111 examples, 0 failures, 2 pending** (M2 8105; +6 from the two request specs 2c
+      extends). Full suite 3 min 28 s with 4 flatware workers. Vitest: 29 files, 4149 tests, all passing
+      (`yarn test:js run`; no frontend test is new). `yarn typecheck`, eslint over `app/javascript`, stylelint over
+      `app/javascript/styles`, `oxfmt --check` and `yarn i18n:extract` (no diff) clean; `yarn build:production`
+      succeeds after every commit. Six cherry-picks, one commit each. Browser smoke test passed (V28-V30).
 - [ ] M4 — full suite, docs
 
 Runtime versions v4.7.1 -> v5.0.2: Ruby 4.0.6 -> 4.0.10, Node 24.19 -> 26.13, Rails 8.1.3.1 -> 8.1.4.1,
@@ -178,6 +183,143 @@ actor `/actor`, WebFinger and anything on a remote host are unaffected, and remo
 student's actor sign their requests, so the Workshop's outbound deliveries are not affected either.
 Only unsigned clients (curl, other fediverse software that does not sign GETs, a student pasting a local
 actor URL into the Explorer) see 401. The instance's mode was left alone.
+
+**V18. The pre-commit hook cannot run `yarn` on the host any more (Node 22 vs `engines.node >=24`).**
+`lint-staged` runs `yarn tsc` and `yarn i18n:extract` for staged `.ts`/`.tsx`/`.js` files, and it prepends the
+directory of its own `node` (`/opt/node22/bin`) to `PATH`, so those inner `yarn` calls resolve to the host's
+_classic_ yarn 1.22.22, which enforces `engines` and aborts with `The engine "node" is incompatible ... Expected
+version ">=24". Got "22.23.5"`. v4.7.1 allowed Node 22; v5.0.2 does not. Nothing before M3 staged a JS/TS file, so
+M3 is where it surfaced. Not fixed in the repository: commit with `npm_config_ignore_engines=true` exported next to
+the PATH/COREPACK variables from the task brief (yarn classic reads it; yarn 4, which runs `lint-staged` itself,
+ignores it). The checks themselves still run for real, on the host: `oxfmt`, `eslint --fix`, `stylelint --fix`,
+`yarn tsc`, `yarn i18n:extract` plus `git diff --exit-code` on `en.json`. A host with Node 24 does not need this.
+Separately: after a hook failure in `git cherry-pick --continue` the cherry-pick state was gone, and a following
+`git commit --amend` folded Phase 2a's second commit into the first. Recovered with `git reset --soft HEAD~1` and two
+`git commit -c <original>` calls, which keep author and date; do not amend after a failed `--continue`.
+
+**V19. `features/ui/util/async-components.js` became `.ts` upstream** (modify/delete conflict in b7e9388 and ff76f4d).
+Dropped the stale `.js` and added `ActivityLog`, `ActivityPubExplorer`, `ActivityWorkshop` and `WebFingerForge` to
+`async-components.ts` after `Lists`, in the file's new Prettier-ish style (`() => import(...)`). `git diff v4.7.1
+v5.0.2` on the file is otherwise a straight rewrite, so there was nothing else to port.
+
+**V20. The navigation panel was rebuilt in 5.0** (conflicts in b7e9388 and ff76f4d; Surprise 49's `ColumnLink` list is
+gone). `features/navigation_panel/index.tsx` now renders `NavigationLink`s with Phosphor icons inside
+`ExpandedNavigationPanel`, with `CollapsedNavigationPanel` (`collapsed.tsx`) and `mini_nav.tsx` beside it. Took
+upstream's file and added four signed-in `<NavigationLink>`s between "Public Feeds" and "Saved Posts": Activity Log
+(`ChatsIcon`), ActivityPub Explorer (`BinocularsIcon`), Activity Workshop (`HammerIcon`) and WebFinger Forge
+(`AddressBookIcon`), with `<FormattedMessage>` carrying the same message ids as before. The material-icon imports and
+the legacy `icon='comments'`-style strings are gone because `NavigationLink` takes only a component. **Not done:** the
+new icon-only collapsed panel (`collapsed.tsx`) has no academy entries, so with the panel collapsed the four columns
+are reachable only by hotkey (`g a`/`g i`/`g w`/`g c`), the Activity Log link-outs or by expanding the panel. Whether
+the academy wants them in the collapsed rail is a product call.
+
+**V21. `Column` and `ColumnHeader` lost the props all four academy columns used** (no conflict; `tsc` found it,
+which is the reason these files are `.tsx`). `components/column.tsx` and `column_header.tsx` became directories
+(`column/index.tsx`, `column_header/index.tsx`). `Column` no longer takes a `ref` (`ColumnRef` is gone) and
+`ColumnHeader` takes `title`, `withBackButton`, `extraButtons` and friends but not `icon`, `iconComponent`,
+`onClick` or `multiColumn`; scroll-to-top on header click is handled inside the header through `ColumnContext`. Every
+academy column now renders `<ColumnHeader title={...} />`; the `ColumnRef`/`useRef`/`handleHeaderClick` plumbing and
+the four material-icon imports are deleted. `bindToDocument` is still a `Column` prop and is kept.
+
+**V22. `features/ui/index.jsx`: upstream's onboarding redirect moved again** (conflict in b7e9388; Surprise 53
+revisited). v5.0.2's `rootRedirect` signed-in branch is `forceOnboarding ? '/start' : defaultHomepage` with a new
+`redirectWithoutFocusing()` helper wrapping every redirect. Kept the fork's single `rootRedirect = '/activity_log'`
+(the `Redirect from='/'` already passes it through `redirectWithoutFocusing`) and the removal of `forceOnboarding`,
+`firstLaunch`, `newAccount` and the `INTRODUCTION_VERSION` import. `/getting-started` and (multi-column) `/home` now
+redirect to `/`, which in turn redirects to `/activity_log`. The `goToStart` handler and its `/start` route are
+unchanged. The other new handlers (`handleHotkeyToggleCompose`, `openNewComposer`, `focusFirstVisibleItemInColumn`)
+do not touch the academy's three `handleHotkeyGoTo*` additions. `hotkeyMatcherMap` gained `newMessage` (`alt+m`) and
+lost `goToPinned` and `toggleComposeSpoilers`; `g a`, `g i`, `g w` and `g c` are still unbound upstream, and the
+`useHotkeys` signature the Activity Log's `toggleHidden` hijack uses is unchanged (only the type names were renamed
+`HotkeyHandlerMap`/`HotkeyHandlerFunction`).
+
+**V23. `locales/en.json` conflicts in b7e9388, ff76f4d and 18d97d7** were all the same shape: upstream's 5.0 string
+churn (`column.blocked*`, `account.view_profile`, dropped `learn_more_link.got_it`, ...) sits next to the fork's
+added keys. Resolved by taking v5.0.2's side of every hunk, then re-adding the fork's keys by hand for the first
+(`column.activity_log`, `empty_column.activity_log`) and letting `yarn i18n:extract` regenerate the rest from the
+source files, which `lint-staged` then checks with `git diff --exit-code`. Net diff against `v5.0.2`: the
+sixteen academy ids added (two of them the `actor_type_*` pair) and `account_edit.advanced_settings.bot_*`
+removed.
+
+**V24. `styles/mastodon/components.scss` (b7e9388): the conflict was context only.** Upstream deleted
+`.featured-carousel` (the block the fork's `a.blog-link` rule was appended after in v4.7.1). Took upstream's file end
+and re-appended only the `a.blog-link` rule. Stylelint over `app/javascript/styles` is clean; `academy.scss` and the
+`@use` lines in `application.scss` applied cleanly, and the `--color-text-brand` / `--color-text-secondary` tokens
+Surprise 49 relied on still exist in v5.0.2.
+
+**V25. The Activity Log's link-outs (7907857) conflicted only because V21 had edited the same imports.** Re-applied
+on top: `useCallback` was previously imported alongside `useRef`, which V21 removed, so the file needed a fresh
+`import { useCallback } from 'react'`. `useAppHistory` still exists in `mastodon/components/router`.
+
+**V26. `config/routes/web_app.rb` (c2e79a6; Surprise 62).** Upstream changed `/blocks` to `/blocks/(*any)` and
+dropped `/pinned`. Kept upstream's list and added `/activity_log`, `/activity_workshop`, `/activitypub_explorer` ahead
+of `/blocks/(*any)`; `/web_finger_forge` was already in the list from Cluster 2. The browser smoke test loads all four
+by direct URL while logged in, which is what proves the server half. **There is still no request spec for these
+paths** (neither in the fork's commit nor here), so only the smoke test guards Surprise 62; adding a four-line
+`get '/activity_log'` spec that expects `200` for a signed-in user would be cheap.
+
+**V27. 2c needed nothing beyond the `en.json` conflict.** `Api::V1::ProfilesController`, `REST::ProfileSerializer`,
+`api_types/profile.ts` and `reducers/slices/profile_edit.ts` changed upstream only by formatting (`git diff v4.7.1
+v5.0.2` on the permit list and attributes is empty). `account_edit/index.tsx` gained `Button` variants (`size='sm'`,
+`variant='ghost'`) in other sections only; `SelectField` is still exported from `components/form_fields`.
+`spec/requests/actor_type_spec.rb` and `spec/requests/api/v1/profiles_spec.rb`: 24 examples, 0 failures. The select
+is at the bottom of the edit page under "Advanced settings" and saves with a single `PATCH /api/v1/profile`.
+
+**V28. Browser smoke test (M3), dev server in the `app` container, Playwright/Chromium from the host.** Setup that
+differs from v4.7.1 (Surprise "Browser smoke test"): `LOCAL_DOMAIN=WEB_DOMAIN=academy.test` (a portless domain, so the
+generated e-mail validates), `Setting.registrations_mode = 'open'` and `Account.representative` created first (V16's
+empty-database gotcha), `puma -b tcp://0.0.0.0:80 -b tcp://0.0.0.0:3000` so the Explorer's server-side fetch of
+`http://academy.test/actor` resolves inside the container (`/etc/hosts` line, removed afterwards), vite started with
+`__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=academy.test` (otherwise the Rails proxy to the vite dev server answers 403
+for every asset), `STREAMING_API_BASE_URL=ws://localhost:4000`, and Chromium launched with
+`--host-resolver-rules="MAP academy.test 127.0.0.1:3000"` (a rule with a port in the pattern matches the host only,
+so `academy.test:4000` was mapped to Puma and every streaming WebSocket answered 403; that was the harness, not the
+app). Sidekiq and the streaming server ran too; all four processes were stopped by PID afterwards.
+
+Results, all against a freshly created account:
+
+- anonymous `/` redirects to `/auth/sign_up`; the page needs the privacy-policy checkbox ticked (the first attempt
+  POSTed without it and got a 422); one click on "Sign up" creates the account and lands logged in on `/start`.
+- direct URL loads of `/activity_log`, `/activitypub_explorer`, `/activity_workshop`, `/web_finger_forge`: all `200`,
+  each with its heading rendered (the server-side routes work, not just the client-side ones).
+- Explorer: `GET /api/v1/json_ld?url=http://academy.test/actor` answers `200` through the bearer-token `fetch` and the
+  instance actor's JSON is rendered. Workshop: `POST /api/v1/activity` answers `200` and the column shows "Activity
+  added to outbound queue" (the library refuses a non-https inbox URL client-side, so the target was
+  `https://remote.example/users/alice/inbox`). Forge: `GET /api/v1/webfinger` answers `200` and the student's own JRD
+  is shown. Activity Log: an event published with `ActivityLogPublisher` (https sender, V16) arrived over
+  `GET /api/v1/activity_log` and was rendered ("From ... / Sent to ... / Follow ... / show source"), after SPA
+  navigation from the Workshop (the store lives only as long as the page, as the banner says). actor_type: the select
+  starts at `Person`, `PATCH /api/v1/profile` answers `200`, `GET /api/v1/profile` reports `Service`, the value
+  survives a reload and `accounts.actor_type` is `Service` in the database.
+- Not exercised: the clipboard hotkey (`x`), the Explorer/Workshop link-outs from a real log entry, and the Workshop
+  delivering to a live inbox, which needs a federating peer (Phase 3). An inbound event for a local inbox cannot be
+  produced on a plain-http dev server at all (V16), so the Activity Log row came from the publisher, not from the
+  inbox controller.
+
+**V29. Console output of the smoke run, classified.** Nothing from the fork's code is a page error (`pageerror`
+count: 0). Repeating on every page, from this being a dev server on a non-localhost domain, and also present on the
+upstream sign-up page: `Failed to load module script ... MIME type of "application/json"` (vite's dependency
+optimiser answering 504 on the first request of each cold page) and `Connecting to 'ws://academy.test:3036/...'
+violates the Content Security Policy` (the dev CSP allows `localhost:3036` only, so HMR cannot connect). One
+`503` on `GET /api/v1/instance/translation_languages` (the container's `LIBRE_TRANSLATE_ENDPOINT` points at a service
+that was not started). `net::ERR_ABORTED` on `/api/v1/activity_log` is the EventSource being closed by a page
+navigation.
+
+**V30. Open: inline-style CSP violations in the Workshop and the Forge (fork-side, version-independent, unresolved).**
+`Applying inline style violates ... style-src 'self' <assets> 'unsafe-inline' 'nonce-...'` is logged 3x on
+`/activity_workshop` and 7-8x on `/web_finger_forge`. The page always carries a style nonce (`style-src` is in
+`content_security_policy_nonce_directives`), and a nonce makes browsers ignore `'unsafe-inline'`, so style
+_attributes_ set by the library's editor are dropped; production's `style-src 'self' <assets>` is stricter still.
+Both columns are usable (the editors accept input and the requests succeed, see V28) and
+`config/initializers/content_security_policy.rb` is byte-identical between v4.7.1 and v5.0.2, so this predates the
+rebase, but nobody had a console open in the v4.7.1 smoke test. Fixing it means either the library honouring the
+`style-nonce` meta tag (CodeMirror's `EditorView.cspNonce`) or an upstream-unlike CSP change; neither belongs in a
+rebase. Also unfixed and cosmetic: the Activity Log's empty-state text is a flex item, so the trailing "blog." link
+wraps away from its sentence.
+
+**V31. Repo-wide `yarn lint:js` (no path) fails on `docker-compose.test.yml`** (`Parsing error: Invalid character`):
+eslint picks up the fork's Phase 0 compose override and cannot parse it (cause not investigated). It predates M3
+(the file arrived in M0 and nothing in M3 touches it); eslint over `app/javascript` and the rest of the tree is clean.
 
 Base: `v4.7.1`. This branch was cut from the tag, not from `activitypub-academy`.
 
