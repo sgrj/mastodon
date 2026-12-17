@@ -18,6 +18,10 @@ import {
   UserPlusIcon,
   GavelIcon,
   ShieldStarIcon,
+  ChatsIcon,
+  BinocularsIcon,
+  HammerIcon,
+  AddressBookIcon,
 } from '@phosphor-icons/react';
 
 import { IconButton } from '@/mastodon/components/button';
@@ -188,6 +192,54 @@ export const CollapsedNavigationPanel: React.FC<{
             {publicFeedsLink.label}
           </MiniNavigationLink>
         )}
+        <li>
+          <MiniNavigationLink
+            to='/activity_log'
+            icon={ChatsIcon}
+            tooltipPlacement={tooltipPlacement}
+          >
+            <FormattedMessage
+              id='column.activity_log'
+              defaultMessage='Activity Log'
+            />
+          </MiniNavigationLink>
+        </li>
+        <li>
+          <MiniNavigationLink
+            to='/activitypub_explorer'
+            icon={BinocularsIcon}
+            tooltipPlacement={tooltipPlacement}
+          >
+            <FormattedMessage
+              id='column.activitypub_explorer'
+              defaultMessage='ActivityPub Explorer'
+            />
+          </MiniNavigationLink>
+        </li>
+        <li>
+          <MiniNavigationLink
+            to='/activity_workshop'
+            icon={HammerIcon}
+            tooltipPlacement={tooltipPlacement}
+          >
+            <FormattedMessage
+              id='column.activity_workshop'
+              defaultMessage='Activity Workshop'
+            />
+          </MiniNavigationLink>
+        </li>
+        <li>
+          <MiniNavigationLink
+            to='/web_finger_forge'
+            icon={AddressBookIcon}
+            tooltipPlacement={tooltipPlacement}
+          >
+            <FormattedMessage
+              id='column.web_finger_forge'
+              defaultMessage='WebFinger Forge'
+            />
+          </MiniNavigationLink>
+        </li>
         <li className={hasFollowRequests ? '' : classes.itemWithBottomBorder}>
           <MiniNavigationLink
             to='/bookmarks'
