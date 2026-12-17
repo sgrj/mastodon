@@ -9,7 +9,10 @@ below stays as the history of that port; where it says v4.7.1, read v5.0.2 for t
 
 - [x] M0 — test loop + baseline: **v5.0.2 unmodified + Phase 0 infra: 7987 examples, 0 failures, 2 pending**
       (the same two pending as v4.7.1: HEIC/AVIF static-image specs). Full suite ~3 min with 4 flatware workers.
-- [ ] M1 — Clusters 1-4 (ops & config, WebFingerOverride, actor type backend, academy signup)
+- [x] M1 — Clusters 1-4 (ops & config, WebFingerOverride, actor type backend, academy signup):
+      **7994 examples, 0 failures, 2 pending** (v5.0.2 baseline 7987: the fork's new examples minus upstream
+      examples tagged `academy: :disabled`). Full suite 3 min with 4 flatware workers. Six cherry-picks, one commit
+      each. Newly tagged beyond the v4.7.1 set: one date-of-birth example and two OAuth sign-up walkthroughs (V10).
 - [ ] M2 — Clusters 5-9 (Activity Log, Workshop, Explorer, old-account cleanup, branding & OG)
 - [ ] M3 — Phase 2 frontend
 - [ ] M4 — full suite, docs
@@ -37,6 +40,77 @@ machine the stock devcontainer builds as-is. Nothing in this branch depends on t
 
 **V4. bundler refuses to reinstall a gem into a world-writable `extensions/` dir** after a failed native
 build in the first `bundle install`. `chmod 755 /usr/local/bundle/extensions/x86_64-linux/4.0.0` and rerun.
+
+**V5. Cluster 1 cannot be committed under its own pre-commit hook.** `lint-staged.config.js` (which routes
+rubocop and haml-lint into the devcontainer) arrives in the commit _after_ Cluster 1, and the host's Ruby
+(3.3.6) cannot satisfy `.ruby-version` (4.0.10), so the stock hook fails on the one `Gemfile` it sees. Not
+using `--no-verify`: the file from the next commit was dropped into the working tree, unstaged, for the
+single Cluster 1 commit and then discarded; the real one arrives with its own commit unchanged (upstream did
+not touch `lint-staged.config.js` or `.husky` between the tags). Also: cherry-pick conflict resolution needs
+`git cherry-pick --continue`, not plain `git commit`, or the original author is lost.
+
+**V6. Cluster 1 conflicts: Gemfile, Gemfile.lock, dist/nginx.conf.**
+`Gemfile`: upstream appended `bloom_fit ~> 1.2` to the same spot as `random_name_generator`; kept both.
+`Gemfile.lock`: not merged; checked out v5.0.2's and rerun `bundle install`, which added exactly
+`random_name_generator 4.0.5`, its dependency `slop 4.10.1`, and the DEPENDENCIES line, nothing else moved.
+`dist/nginx.conf`: upstream changed `listen 443 ssl http2` to `http2 on;` (inside the HTTPS block the fork
+deletes, so that hunk is moot) and added `proxy_set_header Forwarded "";` to `/api/v1/streaming` and
+`@mastodon` so a client-supplied RFC 7239 header cannot spoof the origin. Kept it in `@mastodon` next to the
+hardcoded `X-Forwarded-Proto https`, and added it to the fork's two SSE locations (`/api/v1/json_ld`,
+`/api/v1/activity_log`), which proxy to the same backend and would otherwise be the one place the
+protection is missing. `config/database.yml`, `dist/mastodon-web.service`, `bin/rspec-local` and the
+`Sidekiq.server?` pool expression had no upstream drift and applied cleanly.
+
+**V7. Clusters 2 and 3 applied cleanly; Cluster 3 needed one spec fix.** Cluster 2 files
+(`well_known/webfinger_controller.rb`, `config/routes/api.rb`, `db/schema.rb`) had no upstream drift on the
+lines the commit touches; schema version unchanged (the three migrations keep their 2023 timestamps), the
+schema diff is only the fork's `web_finger_overrides` table and FK. The "numeric actor path" doc commit is
+text only. Cluster 3's `ActorSerializer#type` and the `update_credentials` allow-list apply cleanly, but
+`spec/requests/actor_type_spec.rb` failed 8/10: **v5.0.2 defaults authorized fetch to `actors` mode**
+(`AuthorizedFetchHelper#authorized_fetch_mode` treats a nil `Setting.authorized_fetch` as `'actors'`;
+v4.7.1 treated nil as off), so an unsigned `GET /@user` with `Accept: application/activity+json` now answers
+`401 Request not signed`. Upstream's own `accounts_spec` wraps itself in `ClimateControl.modify
+AUTHORIZED_FETCH: 'false'`; the fork's spec now does the same. **Open question, not changed here:** on a
+default v5.0.2 install students' actor documents are no longer fetchable unsigned (curl, the Explorer's
+fetches if they are unsigned, browsers). Whether the academy wants `AUTHORIZED_FETCH=false` in its
+production env (likely) is a deployment decision; it belongs with Cluster 7 / Phase 3.
+
+**V8. Cluster 4 conflicts in `Auth::RegistrationsController`.** Upstream's v5.0.2 `after_sign_up_path_for`
+now returns to a stored OAuth authorization (`stored_location_for(:user)` when it recognises
+`oauth/authorizations`) before `auth_setup_path`. The fork returns the user's own confirmation link so no
+mail server is needed; kept the fork's behaviour and dropped the OAuth detour (a user returned to the
+authorization would still be unconfirmed, and the academy has no mail to confirm with). Added a guard:
+v5.0.2's new `postpone_confirmation_emails` setting creates unapproved users disabled and _without_ a
+confirmation token (`User#mails_disabled?`, `generate_confirmation_token` returns nil), so
+`user_confirmation_path(confirmation_token: nil)` would be a dead link; in that case fall back to
+`auth_setup_path`. Everything else upstream added to the controller (`ReauthConcern`, `extend_csp_for_oauth!`,
+`handle_multiparameter_assignment_error`, the `create` block) merged without touching the fork's
+`build_resource` override; `handle_multiparameter_assignment_error` re-enters it through `build_resource`,
+which is harmless since the fork overwrites credentials anyway.
+
+**V9. Cluster 4 spec conflicts.** (a) `spec/controllers/auth/registrations_controller_spec.rb` was converted
+to `spec/requests/auth/registrations_spec.rb` upstream (git's rename detection carried the fork's tags over):
+the conflicting `when an accept language is present` example no longer exists upstream (its job moved to the
+system spec), so upstream's side was taken. (b) `spec/controllers/auth/sessions_controller_spec.rb`: upstream
+added `flash` and `challenge_passed_at` assertions to the sign-out example; kept them and re-applied the
+fork's `academy: :disabled` tag and reason. (c) `spec/system/auth/registrations_spec.rb`: upstream added
+`when signed in` and `with open registrations` contexts; the fork tags the whole describe, so those are
+inherited. Of the new ones, under `ACADEMY_SHOW_DISABLED=1` `can update the user email/password` fail
+(the fork's `edit.html.haml` dropped those fields) and `creates a user using the requested language` fails
+(no form fields), but `shows account settings with private cache headers` passes, so it is excluded by the
+blanket tag without needing to be. Left as is to keep the fork's file-level convention.
+
+**V10. New upstream examples the academy breaks, newly tagged `academy: :disabled`** (each fails under
+`ACADEMY_SHOW_DISABLED=1` for the reason given in its tag): `spec/requests/auth/registrations_spec.rb`
+`with an invalid date of birth` (the academy form has no date-of-birth field to render the error against; the
+request itself still does not raise and creates no user), and the two `when creating a new user ... allows
+creating a new user` walkthroughs in `spec/system/oauth_spec.rb` (new in 5.0, they register from an external
+OAuth app by filling in username/e-mail/password and expect to land back on the authorization).
+
+**V11. Test-environment drift.** The `app` container was fresh when this milestone started: gems were not
+installed (`bundle install` fixes), `yarn` was missing (V2) and `public/packs` lacked the new
+`images/academy-mascot.webp` entry, so `yarn build:production` had to be rerun before Cluster 4's specs
+(Surprise 20's trap, again; see TESTING.md).
 
 Base: `v4.7.1`. This branch was cut from the tag, not from `activitypub-academy`.
 
