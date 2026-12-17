@@ -3165,7 +3165,7 @@ __metadata:
     "@vitest/browser-playwright": "npm:5.1.2"
     "@vitest/coverage-v8": "npm:5.1.2"
     "@vitest/ui": "npm:5.1.2"
-    activitypub-visualization: "npm:2.0.0"
+    activitypub-visualization: "npm:2.0.1"
     arrow-key-navigation: "npm:1.2.0"
     async-mutex: "npm:0.5.0"
     axios: "npm:1.21.1"
@@ -6138,9 +6138,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"activitypub-visualization@npm:2.0.0":
-  version: 2.0.0
-  resolution: "activitypub-visualization@npm:2.0.0"
+"activitypub-visualization@npm:2.0.1":
+  version: 2.0.1
+  resolution: "activitypub-visualization@npm:2.0.1"
   dependencies:
     "@codemirror/commands": "npm:^6.11.0"
     "@codemirror/lang-json": "npm:^6.0.2"
@@ -6152,7 +6152,7 @@ __metadata:
   peerDependencies:
     react: ^19.0.0
     react-dom: ^19.0.0
-  checksum: 10c0/f71d7074e6f109922db1dc093d358f6346371d41ad79587e657f83d627dfd9335b6b070eba32512dbefdcd6acf725ffe7f28dc62ceef17deeb35e99718190605
+  checksum: 10c0/5a0cedfc5861d9cd434e8ca80396579292915ae0ee67a2eb09fe7d7c22e7435c2fd46a03e6755e009d90226d180e90a2a1c63084fc24bf2035c027e5688973bd
   languageName: node
   linkType: hard
 

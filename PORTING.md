@@ -379,6 +379,17 @@ http://academy.test/users/stud` answers `200` with the actor JSON, `/actor` stil
   signature, wrong keyId, unknown local account, unsigned, and two POSTs that must still be 401). No upstream example
   broke, nothing new was tagged `academy: :disabled`.
 
+**V35. V30 resolved by `activitypub-visualization` 2.0.1.** V30's guess was wrong: the violations were
+`style-src-elem`, i.e. the `<style>` element CodeMirror injects for its theme, not style attributes (CodeMirror sets
+those through CSSOM, which CSP does not police). With no nonce on that element the editor rendered entirely
+unthemed (proportional font, no highlighting, the JSON example collapsed onto run-on lines). 2.0.1 passes
+`EditorView.cspNonce`, taken from a new optional `nonce` prop or, by default, from Mastodon's
+`<meta name="style-nonce">`, so the Academy needs no code change. Measured in dev: Workshop 3 -> 0, Forge 7 -> 0
+violations; the editors render themed. 2.0.1 was the library's first release through npm trusted publishing
+(`.github/workflows/publish.yml` in sgrj/activitypub-visualization, triggered by a `v*` tag/release, with provenance).
+Yarn 4.19 refuses versions younger than 24 h by default (`npmMinimalAgeGate` 1440), so `.yarnrc.yml` now lists
+`activitypub-visualization` under `npmPreapprovedPackages`; every other package keeps the gate.
+
 ### Open decisions
 
 (a) **Authorized fetch.** Resolved (V34): authorized fetch stays at v5.0.2's default (`actors`). Signature
@@ -386,8 +397,7 @@ verification accepts the instance's own keys on GET and HEAD only, so the Explor
 Unsigned fetches of local actors (curl, a pasted URL in a browser) still get 401, as on any v5 instance; set
 `AUTHORIZED_FETCH=false` in production if the academy wants those open.
 
-(b) **Inline-style CSP violations in the Workshop and the Forge** (V30): editor style attributes are dropped by the
-nonce policy. Needs CodeMirror's `EditorView.cspNonce` or a CSP change.
+(b) **Inline-style CSP violations in the Workshop and the Forge.** Resolved (V35) by `activitypub-visualization` 2.0.1.
 
 (c) **The whole-describe `academy: :disabled` tag on `spec/system/auth/registrations_spec.rb`** also hides one example
 that passes (V9). Either split the describe or accept the lost coverage.
