@@ -361,7 +361,7 @@ export default tseslint.config([
     },
   },
   {
-    files: ['**/*.test.*'],
+    files: ['**/*.test.{js,jsx,ts,tsx}'],
     rules: {
       'no-global-assign': 'off',
     },
