@@ -10,7 +10,7 @@ bin/rspec-local spec/lib/ --seed 1234
 ```
 
 Everything runs inside the `app` container from `.devcontainer/compose.yaml`. The host
-no longer has a usable toolchain for this: v5.0.2 needs Ruby >= 3.3 (`.ruby-version`
+no longer has a usable toolchain for this: v5.0.x needs Ruby >= 3.3 (`.ruby-version`
 pins 4.0.10) and Node 26.13, while this machine has Ruby 3.0.6 and Node 22, and rbenv's
 ruby-build definitions stop at 3.2.2.
 
@@ -98,8 +98,9 @@ Deliberately not started. `:search` specs are excluded by default, along with `:
 **v5.0.2 unmodified (+ Phase 0 infra): 7987 examples, 0 failures, 2 pending.**
 (v4.7.1 was 7646 examples, 0 failures, 2 pending.) Same two pending: HEIC and AVIF static images.
 
-The "After cluster N" counts below are from the v4.7.1 port. On v5.0.2 the whole branch ends at
-**8111 examples, 0 failures, 2 pending** (PORTING.md, "Rebase onto v5.0.2", M4).
+The "After cluster N" counts below are from the v4.7.1 port. On v5.0.2 the whole branch ended at
+**8111 examples, 0 failures, 2 pending** (PORTING.md, "Rebase onto v5.0.2", M4), 8120 after M5. With
+v5.0.3 merged it is **8123 examples, 0 failures, 2 pending** (+3 upstream specs; PORTING.md, M6).
 
 After clusters 1–4: **7662 examples, 0 failures, 2 pending.** Cluster 4 adds 19 examples and
 excludes 29 upstream ones (7672 + 19 − 29), so the run total goes _down_. See Surprise 13 in

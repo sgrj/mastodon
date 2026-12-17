@@ -31,6 +31,8 @@ below stays as the history of that port; where it says v4.7.1, read v5.0.2 for t
       collapsed navigation panel (V32) and the eslint glob fix (V31).
 - [x] M5 — Explorer under authorized fetch (V34): own keys accepted on signed GET/HEAD. **8120 examples, 0 failures, 2
       pending** (M4 8111; +9 from `spec/requests/local_key_signature_spec.rb`). Full suite 3 min 34 s, 4 flatware workers.
+- [x] M6 — merged upstream v5.0.3 (V37). **8123 examples, 0 failures, 2 pending** (+3 upstream specs). Vitest
+      29 files / 4149 tests, `yarn typecheck`, `yarn lint:js` and `yarn build:production` all clean.
 
 Runtime versions v4.7.1 -> v5.0.2: Ruby 4.0.6 -> 4.0.10, Node 24.19 -> 26.13, Rails 8.1.3.1 -> 8.1.4.1,
 Rack 3.2.7 -> 3.2.9, Puma 8.0.2 -> 8.1.4. Rack-hijack SSE (Surprise 5) was verified on the older set;
@@ -395,6 +397,18 @@ Yarn 4.19 refuses versions younger than 24 h by default (`npmMinimalAgeGate` 144
 invite-request fields on the one-click sign-up form; no preamble or invited-by card; `edit.html.haml` dropped the e-mail and
 password fields) and carry their own `reason:`. `shows account settings with private cache headers` passes and now runs by
 default (the file went from 0 to 1 example in a normal run). Supersedes the "left as is" note in V9(c).
+
+**V37. v5.0.3 is merged, not replayed.** A patch release on the same line (`v5.0.2` is an ancestor of `v5.0.3`,
+20 commits, 54 files), so `git merge v5.0.3` is the right tool here; "Replay, not merge" was about the 4.1 → 4.7
+jump. It merged without conflicts. Four files changed on both sides and auto-merged correctly: the two navigation
+panels (upstream swapped the Custom Feeds icon `RssSimpleIcon` → `StackIcon`; the academy entries are untouched),
+`components.scss`, and `config/routes/web_app.rb` (one upstream line moved; all academy SPA paths still listed).
+No dependency, lockfile, `.ruby-version`, `.nvmrc` or migration changes. The release's security fixes
+(`eddsa-jcs-2022` context injection in `ObjectIntegrityProof`/`ProcessActivityService`, LDAP/PAM strategy scoping
+and the WebAuthn bypass, email-domain normalisation in `CanonicalEmail`) touch nothing the academy patches.
+`CanonicalEmail` now normalises the domain of the invented `username@<web domain>` sign-up addresses too; the
+academy signup specs pass unchanged. For the next patch release: `git fetch upstream tag v5.0.N`, merge, then the
+full suite plus the frontend checks in M6.
 
 ### Open decisions
 
