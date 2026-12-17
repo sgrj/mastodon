@@ -10,8 +10,8 @@ bin/rspec-local spec/lib/ --seed 1234
 ```
 
 Everything runs inside the `app` container from `.devcontainer/compose.yaml`. The host
-no longer has a usable toolchain for this: v4.7.1 needs Ruby >= 3.3 (`.ruby-version`
-pins 4.0.6) and Node 24.19, while this machine has Ruby 3.0.6 and Node 22, and rbenv's
+no longer has a usable toolchain for this: v5.0.2 needs Ruby >= 3.3 (`.ruby-version`
+pins 4.0.10) and Node 26.13, while this machine has Ruby 3.0.6 and Node 22, and rbenv's
 ruby-build definitions stop at 3.2.2.
 
 `bin/rspec-local` starts `app`, `db` and `redis-test`, waits for them to report healthy,
@@ -30,11 +30,25 @@ docker compose -f .devcontainer/compose.yaml -f docker-compose.test.yml \
   exec -T -e RAILS_ENV=test app bash -lc \
   'env -u LOCAL_DOMAIN -u LIBRE_TRANSLATE_ENDPOINT -u ES_ENABLED -u ES_HOST \
        -u ES_PORT -u REDIS_HOST -u REDIS_PORT \
-   bash -c "bin/flatware fan -w 6 bin/rails db:test:prepare && bin/flatware rspec -w 6"'
+   bash -c "bin/flatware fan -w 4 bin/rails db:test:prepare && bin/flatware rspec -w 4"'
 ```
 
 Each worker gets its own database (`mastodon_test1`…) and its own Redis db
 (`TEST_ENV_NUMBER + 1`).
+
+### First-time setup inside `app`
+
+```sh
+docker compose -f .devcontainer/compose.yaml -f docker-compose.test.yml exec app bash -lc '
+  git config --global --add safe.directory /workspaces/mastodon
+  bundle install
+  npm i -g corepack && corepack enable       # Node 26 no longer bundles corepack
+  COREPACK_NPM_REGISTRY=https://registry.npmjs.org yarn install --immutable'
+```
+
+The checkout may be root-owned; the container runs as root, so no uid-1000 chown is needed.
+`bin/rspec-local` does not prepare the DB; the flatware command above does
+(`db:test:prepare` on every worker), or run `RAILS_ENV=test bin/rails db:test:prepare` once.
 
 ### Elasticsearch and LibreTranslate
 
@@ -43,7 +57,8 @@ Deliberately not started. `:search` specs are excluded by default, along with `:
 
 ## Baseline
 
-**v4.7.1 unmodified: 7646 examples, 0 failures, 2 pending.**
+**v5.0.2 unmodified (+ Phase 0 infra): 7987 examples, 0 failures, 2 pending.**
+(v4.7.1 was 7646 examples, 0 failures, 2 pending.) Same two pending: HEIC and AVIF static images.
 
 Re-establish this whenever the base version changes. Any failure after a cluster lands is
 ours — that unambiguity is the whole point of keeping the baseline green.

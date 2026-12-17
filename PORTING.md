@@ -1,5 +1,43 @@
 # Porting activitypub-academy onto v4.7.1
 
+## Rebase onto v5.0.2
+
+Branch `activitypub-academy-v5.0` is the v4.7.1 port replayed onto tag `v5.0.2`. It cherry-picks the
+v4.7.1 port's commits (`git rev-list --reverse v4.7.1..activitypub-academy-v4.7`) one at a time, one
+commit per cluster, resolving conflicts against v5.0.2 rather than against v4.7.1. The v4.7.1 text
+below stays as the history of that port; where it says v4.7.1, read v5.0.2 for this branch.
+
+- [x] M0 — test loop + baseline: **v5.0.2 unmodified + Phase 0 infra: 7987 examples, 0 failures, 2 pending**
+      (the same two pending as v4.7.1: HEIC/AVIF static-image specs). Full suite ~3 min with 4 flatware workers.
+- [ ] M1 — Clusters 1-4 (ops & config, WebFingerOverride, actor type backend, academy signup)
+- [ ] M2 — Clusters 5-9 (Activity Log, Workshop, Explorer, old-account cleanup, branding & OG)
+- [ ] M3 — Phase 2 frontend
+- [ ] M4 — full suite, docs
+
+Runtime versions v4.7.1 -> v5.0.2: Ruby 4.0.6 -> 4.0.10, Node 24.19 -> 26.13, Rails 8.1.3.1 -> 8.1.4.1,
+Rack 3.2.7 -> 3.2.9, Puma 8.0.2 -> 8.1.4. Rack-hijack SSE (Surprise 5) was verified on the older set;
+the bump is patch/minor within the same majors, and `Gemfile.lock` is the only thing that moved.
+Re-verify with a throwaway controller only if Cluster 5/7 SSE misbehaves.
+
+### v5.0.2 surprises
+
+**V1. Phase 0 infra still fits unchanged.** `git diff v4.7.1 v5.0.2 -- .devcontainer .env.test
+spec/rails_helper.rb spec/spec_helper.rb` only bumps image tags (`ruby:4.1-trixie` tag, which resolves to
+Ruby 4.0.10; ES 8.19.26; LibreTranslate 1.9.6), `.nvmrc`, and adds `Capybara::RSpecMatchers` for request
+specs. `bin/rspec-local` and `docker-compose.test.yml` needed no change; the env-var unsetting is still
+exactly the set that matters.
+
+**V2. Node 26 has no corepack.** `yarn` is missing after `nvm install`. Fix inside `app`:
+`npm i -g corepack && corepack enable`, and `repo.yarnpkg.com` may be blocked, so
+`export COREPACK_NPM_REGISTRY=https://registry.npmjs.org` before `yarn install --immutable`.
+
+**V3. The devcontainer image could not be built in the cloud sandbox this rebase ran in** (no route
+from `docker build` to `deb.debian.org`). That was worked around outside the repository; on a normal
+machine the stock devcontainer builds as-is. Nothing in this branch depends on the workaround.
+
+**V4. bundler refuses to reinstall a gem into a world-writable `extensions/` dir** after a failed native
+build in the first `bundle install`. `chmod 755 /usr/local/bundle/extensions/x86_64-linux/4.0.0` and rerun.
+
 Base: `v4.7.1`. This branch was cut from the tag, not from `activitypub-academy`.
 
 **The fork spec is a git command, not a document.** For any cluster:
