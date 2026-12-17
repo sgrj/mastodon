@@ -100,7 +100,13 @@ module SignatureVerification
 
     if key_id.start_with?('acct:')
       stoplight_wrapper.run { fetch_key_from_acct(key_id.delete_prefix('acct:')) }
-    elsif !ActivityPub::TagManager.instance.local_uri?(key_id)
+    elsif ActivityPub::TagManager.instance.local_uri?(key_id)
+      # Academy: the Explorer fetches local actors signed with the instance actor's key, which
+      # authorized fetch would otherwise reject. Accept our own keys on GET and HEAD only, from the
+      # database and never over the network. POST stays excluded so that nothing signed as a local
+      # account (e.g. from the Activity Workshop) is accepted into a local inbox as federation.
+      local_keypair_from_key_id(key_id) if request.get? || request.head?
+    else
       keypair = Keypair.from_keyid(key_id)
       return keypair if keypair.present?
 
@@ -110,6 +116,16 @@ module SignatureVerification
     raise Mastodon::SignatureVerificationError, "Requests to private network addresses are disallowed (tried to query #{e.host})"
   rescue Mastodon::HostValidationError, ActivityPub::ProcessAccountService::Error, ActivityPub::FetchRemoteActorService::Error, ActivityPub::FetchRemoteKeyService::Error, Webfinger::Error => e
     raise Mastodon::SignatureVerificationError, e.message
+  end
+
+  def local_keypair_from_key_id(key_id)
+    # Local keypairs have no `uri`, only a `local_fragment`, so `Keypair.from_keyid` alone would only
+    # find legacy keys stored on the account
+    fragment = key_id[/#.+\z/]
+    account = ActivityPub::TagManager.instance.uri_to_actor(key_id)
+    return if account.nil?
+
+    (fragment && account.keypairs.find_by(local_fragment: fragment)) || Keypair.from_keyid(key_id)
   end
 
   def fetch_key_from_acct(acct)

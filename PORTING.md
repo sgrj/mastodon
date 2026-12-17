@@ -29,6 +29,8 @@ below stays as the history of that port; where it says v4.7.1, read v5.0.2 for t
       `yarn lint:js` (whole repo, now clean: V31), `yarn lint:css`, `yarn typecheck`: all clean. Rubocop with
       `--force-exclusion` over the 61 Ruby files changed since v5.0.2: 0 offenses (V33). Two code commits: the
       collapsed navigation panel (V32) and the eslint glob fix (V31).
+- [x] M5 — Explorer under authorized fetch (V34): own keys accepted on signed GET/HEAD. **8120 examples, 0 failures, 2
+      pending** (M4 8111; +9 from `spec/requests/local_key_signature_spec.rb`). Full suite 3 min 34 s, 4 flatware workers.
 
 Runtime versions v4.7.1 -> v5.0.2: Ruby 4.0.6 -> 4.0.10, Node 24.19 -> 26.13, Rails 8.1.3.1 -> 8.1.4.1,
 Rack 3.2.7 -> 3.2.9, Puma 8.0.2 -> 8.1.4. Rack-hijack SSE (Surprise 5) was verified on the older set;
@@ -178,7 +180,7 @@ application/activity+json`, a missing path `404` JSON, WebFinger `200 applicatio
 - Do not run `bin/rails db:drop` under `RAILS_ENV=development` to clean up: it also drops `mastodon_test`
   (the next `db:test:prepare` recreates it).
 
-**V17. V7 consequence for the Explorer and the Workshop (not changed; product decision).** With authorized
+**V17. V7 consequence for the Explorer and the Workshop (resolved by V34: own keys accepted on GET/HEAD).** With authorized
 fetch at its v5.0.2 default (`actors`) the Explorer's signed fetch of a _local_ actor URL still fails:
 `GET /users/<name>` through the Explorer answers `401 Public key not found for key
 http://.../actor#rsa-...`, because `SignatureVerification#keypair_from_key_id` deliberately does not
@@ -187,7 +189,7 @@ passes with `AUTHORIZED_FETCH=false` (verified: `200 application/activity+json`,
 actor `/actor`, WebFinger and anything on a remote host are unaffected, and remote Mastodon servers fetching a
 student's actor sign their requests, so the Workshop's outbound deliveries are not affected either.
 Only unsigned clients (curl, other fediverse software that does not sign GETs, a student pasting a local
-actor URL into the Explorer) see 401. The instance's mode was left alone.
+actor URL into the Explorer) see 401. The instance's mode was left alone; the Explorer's own 401 is fixed by V34.
 
 **V18. The pre-commit hook cannot run `yarn` on the host any more (Node 22 vs `engines.node >=24`).**
 `lint-staged` runs `yarn tsc` and `yarn i18n:extract` for staged `.ts`/`.tsx`/`.js` files, and it prepends the
@@ -346,11 +348,43 @@ host needs `NODE_PATH=/opt/node-tools/node_modules` here. The panel's collapse b
 `AllCops/Exclude`, so `db/schema.rb` (changed since v5.0.2) yields about 2200 bogus offenses. With
 `--force-exclusion`: 61 files, 0 offenses.
 
+**V34. The Explorer works under authorized fetch: own keys are accepted on GET and HEAD (resolves V17 and Open
+decision (a)).** `SignatureVerification#keypair_from_key_id` skipped every local key id (upstream), so the Explorer's
+loopback fetch of a local actor, signed as the instance actor, got `401 Public key not found for key .../actor#rsa-...`.
+Now, for a local key id, `request.get? || request.head?` looks the key up in the database (never over the network) via
+the new private `local_keypair_from_key_id`; on any other method it returns nil exactly as before. **POST is excluded on
+purpose:** the Workshop can sign as a student account, and if a POST signed with a local key were accepted, such an
+activity delivered into a local inbox would be processed as incoming federation from a local account.
+Findings:
+
+- `Keypair.from_keyid` alone is not enough. Local keypair rows have no `uri` (`validates :uri, absence: true` for local
+  accounts; they carry `local_fragment`, e.g. `#rsa-<hex>`), so `find_by(uri:)` misses them, and the legacy fallback
+  needs `accounts.public_key`, which is blank for any account created with keypair rows. The helper therefore finds the
+  account with `uri_to_actor` (it resolves `/actor` and `/users/<name>` and `/ap/users/<id>`), looks up
+  `account.keypairs.find_by(local_fragment:)`, and falls back to `Keypair.from_keyid` for legacy-column accounts.
+- A bad signature fails cleanly: `keypair_refresh_key!` returns nil for local actors (`keypair.actor.local?`), giving
+  `401 Could not refresh public key`. Revoked or expired local keys are rejected by `check_keypair_validity!`.
+- `signed_request_account` on a local GET is the local account. The controllers that read it: `AccountsController`
+  (`record_reach!` stores a blank `preferred_inbox_url` for a local signer, harmless; `Vary`/cache headers),
+  `CollectionsController` (blocking check against the signer), `OutboxesController` (`AccountStatusesFilter` with the
+  signer as viewer), and the replies, shares, likes and followers_synchronizations controllers. Surprising but
+  acceptable: `SignatureAuthentication#current_account` makes the signer the viewer in `StatusesController`,
+  `CollectionsController`, `CollectionItemsController`, `FeaturedCollectionsController` and `AccountsController`, so a GET
+  signed as a student sees what that student sees. Only the server holds the private keys and the Explorer signs only
+  as the instance actor (which follows nobody and sees public data), so there is no escalation.
+- Verified on a dev Puma (`LOCAL_DOMAIN=academy.test`, `AUTHORIZED_FETCH` unset): `GET /api/v1/json_ld?url=
+http://academy.test/users/stud` answers `200` with the actor JSON, `/actor` still `200`, an unsigned
+  `GET /users/stud` still `401`.
+- Specs: `spec/requests/local_key_signature_spec.rb` (9 examples: instance-actor key, student key, HEAD, tampered
+  signature, wrong keyId, unknown local account, unsigned, and two POSTs that must still be 401). No upstream example
+  broke, nothing new was tagged `academy: :disabled`.
+
 ### Open decisions
 
-(a) **Authorized fetch.** v5.0.2 defaults to the `actors` mode, which breaks unsigned and Explorer fetches of local
-student actors (V7/V17). Options: set `AUTHORIZED_FETCH=false` in production, or change the default in code. Not
-changed on this branch.
+(a) **Authorized fetch.** Resolved (V34): authorized fetch stays at v5.0.2's default (`actors`). Signature
+verification accepts the instance's own keys on GET and HEAD only, so the Explorer can show local student actors.
+Unsigned fetches of local actors (curl, a pasted URL in a browser) still get 401, as on any v5 instance; set
+`AUTHORIZED_FETCH=false` in production if the academy wants those open.
 
 (b) **Inline-style CSP violations in the Workshop and the Forge** (V30): editor style attributes are dropped by the
 nonce policy. Needs CodeMirror's `EditorView.cspNonce` or a CSP change.
