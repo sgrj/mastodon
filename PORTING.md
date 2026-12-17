@@ -390,6 +390,12 @@ violations; the editors render themed. 2.0.1 was the library's first release thr
 Yarn 4.19 refuses versions younger than 24 h by default (`npmMinimalAgeGate` 1440), so `.yarnrc.yml` now lists
 `activitypub-visualization` under `npmPreapprovedPackages`; every other package keeps the gate.
 
+**V36. Open decision (c) resolved: `spec/system/auth/registrations_spec.rb` is tagged per context, not per describe.** Under
+`ACADEMY_SHOW_DISABLED=1` 17 of its 18 examples fail on academy behaviour (no username, e-mail, password, date-of-birth or
+invite-request fields on the one-click sign-up form; no preamble or invited-by card; `edit.html.haml` dropped the e-mail and
+password fields) and carry their own `reason:`. `shows account settings with private cache headers` passes and now runs by
+default (the file went from 0 to 1 example in a normal run). Supersedes the "left as is" note in V9(c).
+
 ### Open decisions
 
 (a) **Authorized fetch.** Resolved (V34): authorized fetch stays at v5.0.2's default (`actors`). Signature
@@ -399,8 +405,8 @@ Unsigned fetches of local actors (curl, a pasted URL in a browser) still get 401
 
 (b) **Inline-style CSP violations in the Workshop and the Forge.** Resolved (V35) by `activitypub-visualization` 2.0.1.
 
-(c) **The whole-describe `academy: :disabled` tag on `spec/system/auth/registrations_spec.rb`** also hides one example
-that passes (V9). Either split the describe or accept the lost coverage.
+(c) **The whole-describe `academy: :disabled` tag on `spec/system/auth/registrations_spec.rb`.** Resolved (V36): the tag
+moved onto the 17 examples that fail under the academy; the one that passes now runs.
 
 (d) **OAuth return-after-signup is dropped** (V8): upstream's v5.0.2 `after_sign_up_path_for` and the fork's academy
 signup disagree, and the fork's behaviour wins.

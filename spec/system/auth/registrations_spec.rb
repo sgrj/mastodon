@@ -2,8 +2,7 @@
 
 require 'rails_helper'
 
-RSpec.describe 'Auth Registration', academy: :disabled,
-                                    reason: 'academy sign-up is one click: new.html.haml has no username, e-mail, password, date-of-birth or invite-request field and no preamble or invited-by card. spec/requests/academy_signup_spec.rb covers the replacement flow' do
+RSpec.describe 'Auth Registration' do
   context 'when signed in' do
     let(:current_password) { 'current password' }
     let(:user) { Fabricate(:user, password: current_password) }
@@ -18,7 +17,8 @@ RSpec.describe 'Auth Registration', academy: :disabled,
         .and have_private_cache_control
     end
 
-    it 'can update the user email' do
+    it 'can update the user email', academy: :disabled,
+                                    reason: "the fork's edit.html.haml dropped the e-mail field (user_email), so there is nothing to fill in" do
       visit edit_user_registration_path
 
       fill_in 'user_email', with: 'newemail@example.com'
@@ -31,7 +31,8 @@ RSpec.describe 'Auth Registration', academy: :disabled,
         .and have_private_cache_control
     end
 
-    it 'can update the user password' do
+    it 'can update the user password', academy: :disabled,
+                                       reason: "the fork's edit.html.haml dropped the password and password-confirmation fields (user_password)" do
       visit edit_user_registration_path
 
       fill_in 'user_password', with: 'new password'
@@ -45,7 +46,8 @@ RSpec.describe 'Auth Registration', academy: :disabled,
     end
   end
 
-  context 'with open registrations' do
+  context 'with open registrations', academy: :disabled,
+                                     reason: 'academy sign-up is one click: new.html.haml has no username, e-mail or password field to fill in. spec/requests/academy_signup_spec.rb covers the replacement flow' do
     let(:accept_language) { 'de' }
 
     before do
@@ -83,7 +85,8 @@ RSpec.describe 'Auth Registration', academy: :disabled,
     end
   end
 
-  context 'when there are server rules' do
+  context 'when there are server rules', academy: :disabled,
+                                         reason: 'after accepting the rules the academy sign-up page shows neither the sign-up preamble nor the invited-by card' do
     let!(:rule) { Fabricate :rule, text: 'You must be seven meters tall' }
     let!(:rule_translation) { Fabricate :rule_translation, rule:, hint: 'Rule translation hint', text: rule.text }
     let(:invite) { Fabricate :invite, autofollow: true }
@@ -102,7 +105,8 @@ RSpec.describe 'Auth Registration', academy: :disabled,
     end
   end
 
-  context 'when an invite code was previously followed' do
+  context 'when an invite code was previously followed', academy: :disabled,
+                                                         reason: 'the academy sign-up page has no invited-by card, so the inviter is never shown' do
     let(:older_invite) { Fabricate :invite, autofollow: true }
     let(:invite) { Fabricate :invite, autofollow: true }
 
@@ -116,7 +120,8 @@ RSpec.describe 'Auth Registration', academy: :disabled,
     end
   end
 
-  context 'with approval-based registrations' do
+  context 'with approval-based registrations', academy: :disabled,
+                                               reason: 'the academy sign-up form has no username, e-mail, password or invite-request (reason to join) field' do
     subject { visit new_user_registration_path }
 
     shared_examples 'approval is required' do
@@ -272,7 +277,8 @@ RSpec.describe 'Auth Registration', academy: :disabled,
     end
   end
 
-  context 'when age verification is enabled' do
+  context 'when age verification is enabled', academy: :disabled,
+                                              reason: 'the academy sign-up form has no username, e-mail, password or date-of-birth fields' do
     before { Setting.min_age = 16 }
 
     context 'when date of birth is below age limit' do
